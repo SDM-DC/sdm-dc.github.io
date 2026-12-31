@@ -1,0 +1,9 @@
+:root{--red:#A6192E;--dark:#2D2926;--gray:#767676;--light:#F2F2F2}*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:var(--dark);background:var(--light)}
+header{background:var(--dark);color:#fff;padding:12px 20px;display:flex;gap:12px;align-items:center}header button{margin-inline-start:auto}
+main{max-width:960px;margin:24px auto;padding:20px;background:#fff;border:1px solid #ddd}h1{font-size:20px;margin:0 0 12px}
+form{max-width:320px;display:grid;gap:12px}label{display:grid;gap:4px}input{font:inherit;padding:7px;border:1px solid #aaa;max-width:100%}
+button{font:inherit;padding:7px 14px;border:1px solid #999;background:#fff;color:var(--dark);cursor:pointer}button:disabled{opacity:.5}
+.main{background:var(--red);border-color:var(--red);color:#fff}.row,#job{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+progress{flex:1;min-width:120px}table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}th,td{text-align:start;padding:7px 8px;border-bottom:1px solid #ddd}
+td button{margin-inline-end:6px}.note{color:var(--gray);margin:0}#msg{min-height:1.5em;font-weight:600}#msg.bad{color:var(--red)}[hidden]{display:none!important}
