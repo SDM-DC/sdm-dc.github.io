@@ -59,7 +59,7 @@ async function upload() {
       if (r?.ok) { at = end; tries = 0 }
       else {
         if (r?.status === 404) throw new Error('The upload expired. Start it again.')
-        if (++tries > 5) { paused = true; $('pause').textContent = 'Resume'; say('Connection lost. Press Resume to continue.', true); await resumed(); tries = 0 } else { say('Connection problem, trying again…', true); await wait(1000 * 2 ** (tries - 1)) }
+        if (++tries > 5) { paused = true; $('pause').textContent = 'Resume'; say('Connection lost. Press Resume to continue.', true); await resumed(); tries = 0; say('Continuing…') } else { say('Connection problem, trying again…', true); await wait(1000 * 2 ** (tries - 1)) }
         const q = await fetch(s.uploadUrl).catch(() => null)
         if (q?.status === 404) throw new Error('The upload expired. Start it again.')
         if (q?.ok) { const next = (await q.json()).nextExpectedRanges?.[0]; if (next) at = Math.min(Number(next.split('-')[0]), hashed) }
