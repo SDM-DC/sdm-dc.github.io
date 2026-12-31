@@ -2,13 +2,24 @@ import { QuickXorHash } from './quickxorhash.js'
 import { KEY } from './config.js'
 const API = 'https://ukfzrnipjgmzgiricucu.supabase.co', PIECE = 10485760
 const $ = (id) => document.getElementById(id)
-let token = sessionStorage.getItem('t'), paused = false, wake = null
+if (top !== self) { document.body.replaceChildren(); throw new Error('Not allowed inside another site') }
+let token = sessionStorage.getItem('t'), renew = sessionStorage.getItem('r'), renewing = null, paused = false, wake = null
 const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : '' }
 const mb = (n) => n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
 
 function show() { $('in').hidden = !!token; $('app').hidden = $('out').hidden = !token }
-function signOut(t) { token = null; sessionStorage.clear(); $('list').replaceChildren(); show(); if (t) say(t, true) }
+function keep(d) { token = d.access_token; renew = d.refresh_token; sessionStorage.setItem('t', token); sessionStorage.setItem('r', renew) }
+const auth = (path, body, extra = {}) => fetch(API + '/auth/v1/' + path, { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json', ...extra }, body: JSON.stringify(body) })
+// A login lasts an hour; a big upload can take longer. Renew it when under 5 minutes are left.
+async function fresh() {
+  const left = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp - Date.now() / 1000
+  if (left > 300 || !renew) return
+  renewing ??= auth('token?grant_type=refresh_token', { refresh_token: renew }).then(async (r) => { if (r.ok) keep(await r.json()) }).catch(() => {}).finally(() => { renewing = null })
+  await renewing
+}
+function signOut(t) { token = renew = null; sessionStorage.clear(); $('list').replaceChildren(); show(); if (t) say(t, true) }
 async function call(action, body = {}) {
+  await fresh()
   const r = await fetch(API + '/functions/v1/storage', { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ action, ...body }) })
   const d = await r.json().catch(() => ({}))
   if (r.status === 401) signOut()
@@ -16,6 +27,7 @@ async function call(action, body = {}) {
   return d
 }
 async function list() {
+  await fresh()
   const r = await fetch(API + '/rest/v1/phase0_files?select=id,name,size_bytes,state,created_at&state=neq.removed&order=created_at.desc&limit=25', { headers: { apikey: KEY, authorization: 'Bearer ' + token } })
   if (r.status === 401) return signOut('Please sign in again.')
   if (!r.ok) return say('Could not load the list.', true)
@@ -36,7 +48,7 @@ async function upload() {
   const f = $('file').files[0]; if (!f) throw new Error('Choose a file first.')
   say('Starting…'); const t = Date.now(), s = await call('begin', { name: f.name, size: f.size })
   const hash = new QuickXorHash(); let at = 0, hashed = 0, tries = 0
-  $('job').hidden = false; paused = false; $('pause').textContent = 'Pause'
+  $('bar').value = 0; $('pct').textContent = '0%'; $('job').hidden = false; paused = false; $('pause').textContent = 'Pause'
   try {
     while (at < f.size) {
       await resumed()
@@ -73,12 +85,12 @@ async function verify(f) {
 }
 $('in').onsubmit = async (e) => {
   e.preventDefault(); say('')
-  const r = await fetch(API + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify({ email: $('email').value, password: $('pass').value }) }).catch(() => null)
+  const r = await auth('token?grant_type=password', { email: $('email').value, password: $('pass').value }).catch(() => null)
   $('pass').value = ''; const d = await r?.json().catch(() => ({}))
   if (!r?.ok) return say('Sign-in failed. Check the email and password.', true)
-  token = d.access_token; sessionStorage.setItem('t', token); show(); await list()
+  keep(d); show(); await list()
 }
-$('out').onclick = () => { signOut(); say('Signed out.') }
+$('out').onclick = async () => { const t = token; signOut(); say('Signed out.'); await auth('logout?scope=local', {}, { authorization: 'Bearer ' + t }).catch(() => {}) }
 $('up').onclick = (e) => run(e.target, upload)
 $('health').onclick = (e) => run(e.target, async () => { const h = await call('health'); say(h.ok ? 'Storage works.' + (h.free ? ' Free: ' + (h.free / 1099511627776).toFixed(2) + ' TB.' : '') : 'Storage does not answer.', !h.ok) })
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; if (!paused && wake) { wake(); wake = null } }
